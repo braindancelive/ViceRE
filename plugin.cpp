@@ -11,7 +11,8 @@ namespace {
 std::mutex guard;
 std::condition_variable wake;
 bool stopping=false;
-std::string latest;
+std::string latest,claims;
+ULONGLONG sampled=0;
 std::thread* worker=nullptr;
 vise_handle_t tick{};
 const vise_host_api_v1* api=nullptr;
@@ -21,9 +22,13 @@ void run(std::filesystem::path base){
  string previous;
  while(true){
   try{
-   string value=vicere::scan(base);
+   vicere::Claims records;
+   string value=vicere::scan(base,&records);
+   string bundle=vicere::portfolio(value,records);
    
-   {lock_guard lock(guard);latest=value.size()<=VISE_EVENT_MAX_PAYLOAD_BYTES?value:R"({"schema":1,"error":"too_large"})";}
+   {lock_guard lock(guard);sampled=GetTickCount64();
+    claims=bundle.size()<=VISE_EVENT_MAX_PAYLOAD_BYTES?bundle:R"({"error":"too_large"})";
+    latest=value.size()<=VISE_EVENT_MAX_PAYLOAD_BYTES?value:R"({"schema":1,"error":"too_large"})";}
    if(value!=previous){
     auto target=base/"data"/"vicere-properties.json";
     auto tmp=target;tmp+=L".tmp";
@@ -36,17 +41,19 @@ void run(std::filesystem::path base){
      else DeleteFileW(tmp.c_str());
     }
    }
-  }catch(...){lock_guard lock(guard);latest.clear();}
+  }catch(...){lock_guard lock(guard);latest.clear();claims.clear();}
   unique_lock lock(guard);
-  if(wake.wait_for(lock,chrono::seconds(3),[]{return stopping;}))return;
+  if(wake.wait_for(lock,chrono::milliseconds(900),[]{return stopping;}))return;
  }
 }
 void VISE_CALL update(void*,double){
- auto now=GetTickCount64();if(now<next)return;next=now+3000;
+ auto now=GetTickCount64();if(now<next)return;next=now+200;
  try{
-  std::string copy;
-  {std::lock_guard lock(guard);copy=latest;}
+  std::string copy,bundle;
+  {std::lock_guard lock(guard);if(!sampled||sampled>now||now-sampled>1500)return;copy.swap(latest);bundle.swap(claims);sampled=0;}
   constexpr char event[]="vicere.properties.v1";
+  constexpr char channel[]="vicere.portfolio.v1";
+  if(!bundle.empty())api->emit_event(api->ctx,{channel,sizeof(channel)-1},{bundle.data(),(uint32_t)bundle.size()},0);
   if(!copy.empty())api->emit_event(api->ctx,{event,sizeof(event)-1},{copy.data(),(uint32_t)copy.size()},0);
  }catch(...){}
 }
@@ -55,7 +62,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* h,vise_plugin_info_v1* info){
  if(!h||!info||h->abi_major!=VISE_ABI_MAJOR||h->size<offsetof(vise_host_api_v1,emit_event)+sizeof(h->emit_event)||!h->emit_event||!h->register_tick||!h->unregister_tick||worker)return VISE_ERR_NOT_SUPPORTED;
  wchar_t exe[MAX_PATH];auto n=GetModuleFileNameW(nullptr,exe,MAX_PATH);
  if(!n||n>=MAX_PATH)return VISE_ERR_NOT_SUPPORTED;
- *info={sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,{"ViceRE",6},{"0.1.1",5},{"braindancelive",14}};
+ *info={sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,{"ViceRE",6},{"0.2.0",5},{"braindancelive",14}};
  auto status=h->register_tick(h->ctx,update,nullptr,&tick);
  if(status!=VISE_OK)return status;
  try{
@@ -71,5 +78,5 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* h){
  {std::lock_guard lock(guard);stopping=true;}
  wake.notify_all();
  if(worker){worker->join();delete worker;worker=nullptr;}
- latest.clear();tick={};api=nullptr;
+ claims.clear();sampled=0;latest.clear();tick={};api=nullptr;
 }

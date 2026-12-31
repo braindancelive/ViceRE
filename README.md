@@ -4,6 +4,14 @@
 
 A standalone Windows VISE plugin for **Homestead**, **Leonida Local** and **Vice Living**. ViceRE combines the homes these mods report into a single list for other mods to read. It runs without ViceBnB. No phone app or keybind is required.
 
+## Shared bridge 0.2 preview
+
+**Install once.** ViceBnB 0.8 includes this plugin. Use the standalone ZIP only without the bundle. aVIary may reject duplicate file ownership. Close the game and remove a separately managed ViceRE before installing the bundle.
+
+Each release includes a `vicere.lock` with its tag and SHA-256 of the ASI. Copy this one file to the ViceBnB repo root to package the same binary. No bridge sources are copied or recompiled there.
+
+The `vicere.portfolio.v1` event contains `registry` plus validated `ll`, `hs` and `vl` records from the same scan. Each property includes `llSite` (0 if unlinked). Invalid inputs yield "offline" for the affected provider. Events are emitted once per scan. Never treat a repeated frame as fresh evidence of payment.
+
 ## Try the development build
 
 1. Open [Windows builds](https://github.com/braindancelive/ViceRE/actions/workflows/build.yml) while signed into GitHub. Choose a successful run and download **ViceRE-LARP** under Artifacts.
@@ -30,7 +38,7 @@ Proximity can misidentify neighbours. Check the names before acting. Business pr
 
 ## For mod authors
 
-Subscribe to **vicere.properties.v1** through VISE. Every three seconds the plugin emits the latest JSON object. The file is updated when the data changes. Disk reads happen on a worker thread. Treat the event as informational and discard stale snapshots.
+Subscribe to **vicere.properties.v1** through VISE. About once a second the plugin emits the latest JSON object. The file is updated when the data changes. Disk reads happen on a worker thread. Treat the event as informational and discard stale snapshots.
 
 ```json
 {

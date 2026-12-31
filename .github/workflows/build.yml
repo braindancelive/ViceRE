@@ -5,7 +5,7 @@ on:
     paths: ['*.cpp', '*.hpp', '.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-2022
@@ -35,3 +35,14 @@ jobs:
           name: ViceREOffers
           path: ViceREOffers.exe
           if-no-files-found: error
+      - name: Publish shared bridge preview
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v0.2.0-test.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          python -c "import zipfile; z=zipfile.ZipFile('ViceRE-LARP.zip','w',zipfile.ZIP_DEFLATED); z.write('runtime/plugins/ViceRE.asi','plugins/ViceRE.asi'); z.close()"
+          echo "$tag $(sha256sum runtime/plugins/ViceRE.asi | cut -d' ' -f1)" | tee vicere.lock
+          gh release create "$tag" ViceRE-LARP.zip ViceREOffers.exe vicere.lock --target "$GITHUB_SHA" --prerelease --title "ViceRE $tag" --notes "Standalone Windows VISE bridge. ViceBnB 0.8 bundles the same plugin. Only install one copy. ViceREOffers.exe is an optional offline tool."

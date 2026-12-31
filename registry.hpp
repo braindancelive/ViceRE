@@ -18,16 +18,19 @@ inline string hexId(const string& id){
  for(unsigned char c:id){out+="0123456789abcdef"[c>>4];out+="0123456789abcdef"[c&15];}
  return out;
 }
+struct Claims { string ll="\"v2\"",hs="\"hs1\"",vl="\"absent\""; };
 struct Record {
+ int site=0;
  string name;
  bool ll=false,hs=false,vl=false,rented=false;
 };
-inline string scan(const fs::path& base){
+inline string scan(const fs::path& base,Claims* claims=nullptr){
+ Claims dataOut;
  auto bin=base/"bin",data=base/"data";
  auto ll=bin/"scripts"/".data"/"tc_estates.json";
  auto deeds=data/"homestead-owned.tsv",ledger=data/"homestead-ledger.tsv";
  map<string,Record> db;
- for(const auto& site:sites)db[site.key].name=site.label;
+ for(const auto& site:sites){db[site.key].name=site.label;db[site.key].site=site.ll;}
  string ls="absent",hsState="absent",vs="absent";
  try{
   if(fs::exists(ll)){
@@ -46,7 +49,7 @@ inline string scan(const fs::path& base){
      verified.insert(stoi(id));
     }
     for(auto& site:sites)if(site.ll&&verified.count(site.ll))db[site.key].ll=true;
-    ls="ok";
+    dataOut.ll=result;ls="ok";
    }
   }
  }catch(...){ls="invalid";}
@@ -62,7 +65,7 @@ inline string scan(const fs::path& base){
      string key=row.substr(0,8);auto& home=db[key];home.hs=true;
      if(home.name.empty())home.name="Homestead "+key;
     }
-    hsState="ok";
+    dataOut.hs=parsed;hsState="ok";
    }
   }
  }catch(...){hsState="invalid";}
@@ -75,9 +78,15 @@ inline string scan(const fs::path& base){
     if(home.name.empty())home.name=h.label;
     home.vl=true;home.rented=h.rented;
    }
-   vs="ok";
+   dataOut.vl=payload(homes);vs="ok";
   }
  }catch(...){vs="invalid";}
+ if(claims){
+  if(ls=="invalid")dataOut.ll="\"offline\"";
+  if(hsState=="invalid")dataOut.hs="\"offline\"";
+  if(vs=="invalid")dataOut.vl="\"offline\"";
+  *claims=dataOut;
+ }
  string out="{\"schema\":1,\"sources\":{\"ll\":"+quote(ls)+",\"hs\":"+quote(hsState)+",\"vl\":"+quote(vs)+"},\"properties\":[";
  bool first=true;
  int owned=0,overlaps=0,rented=0;
@@ -93,8 +102,12 @@ inline string scan(const fs::path& base){
    list+=quote(tag);
   }
   out+=list+"],\"viceLivingRented\":"+(h.vl?(h.rented?"true":"false"):"null");
+  out+=",\"llSite\":"+to_string(h.site);
   out+=",\"providerCount\":"+to_string(count)+",\"overlap\":"+(count>1?"true":"false")+"}";
  }
  return out+"],\"counts\":{\"owned\":"+to_string(owned)+",\"overlaps\":"+to_string(overlaps)+",\"rentedViaVL\":"+to_string(rented)+"}}";
+}
+inline string portfolio(const string& registry,const Claims& c){
+ return "{\"registry\":"+registry+",\"ll\":"+c.ll+",\"hs\":"+c.hs+",\"vl\":"+c.vl+"}";
 }
 }
