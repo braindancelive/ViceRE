@@ -27,6 +27,7 @@ inline bool living(fs::path bin,vector<Home>& out,bool& installed){
  if(!fs::exists(save)){installed=false;return true;}
  if(!read(save,ini)||!read(base/"homes.txt",data))return false;
  if(fs::exists(active)&&!read(active,after))return false;
- return marker==after&&parse(data,ini,out);
+ string again;
+ return marker==after&&read(save,again)&&again==ini&&parse(data,ini,out);
 }
 }

@@ -15,7 +15,7 @@ int main(){
  ofstream(d/"homestead-owned.tsv")<<"# homestead owned 1: time, key, price, name\n123\t4c4e5260\t18000\tA\n";
  auto ledger=d/"homestead-ledger.tsv";
  {ofstream o(ledger);o<<"# homestead ledger 2: time, save set, key, item, price, paying inventory, event, transaction\n";
- for(auto e:{"asked to pay","paid","added"})o<<"123\t"<<d.string()<<"\t4c4e5260\t00000000\t18000\tffffffffc0000002\t"<<e<<"\t\n";}
+ for(auto e:{"asked to pay","paid","added"})o<<"123\t"<<string(reinterpret_cast<const char*>(d.u8string().c_str()))<<"\t4c4e5260\t00000000\t18000\tffffffffc0000002\t"<<e<<"\t\n";}
  auto s=vicere::scan(b);
  assert(s.find(R"("ownedBy":["ll","hs","vl"],"viceLivingRented":true)")!=string::npos);
  assert(s.find("vl-62")!=string::npos);

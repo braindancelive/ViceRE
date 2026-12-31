@@ -22,8 +22,8 @@ void run(std::filesystem::path base){
  while(true){
   try{
    string value=vicere::scan(base);
-   if(value.size()>262144)value=R"({"schema":1,"error":"too_large"})";
-   {lock_guard lock(guard);latest=value;}
+   
+   {lock_guard lock(guard);latest=value.size()<=VISE_EVENT_MAX_PAYLOAD_BYTES?value:R"({"schema":1,"error":"too_large"})";}
    if(value!=previous){
     auto target=base/"data"/"vicere-properties.json";
     auto tmp=target;tmp+=L".tmp";

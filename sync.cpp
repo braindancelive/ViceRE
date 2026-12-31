@@ -6,7 +6,8 @@
 #endif
 using namespace bridge;
 int syncOffers(fs::path base,bool apply,bool undo){
- auto data=base/"data",bin=base/"bin",file=data/"homestead-offers.tsv",stamp=data/"vicebnb-generated.txt";
+ auto data=base/"data",bin=base/"bin",file=data/"homestead-offers.tsv",stamp=data/"vicere-generated.txt";
+ if(fs::is_symlink(file)||fs::is_symlink(stamp))return 7;
  if(!fs::is_directory(data)||!fs::is_directory(bin))return 2;
  string previous,ours;
  if(fs::exists(file)&&(!read(file,previous)||!fs::exists(stamp)||!read(stamp,ours)||previous!=ours)){
@@ -33,7 +34,7 @@ int syncOffers(fs::path base,bool apply,bool undo){
  if(!apply||(!fs::exists(file)&&keys.empty()))return 0;
  string content=offers(keys);
  if(previous==content)return 0;
- auto temp=data/"vicebnb-offers.tmp";
+ auto temp=data/"vicere-offers.tmp";
  if(fs::exists(temp)||fs::is_symlink(temp)||fs::is_symlink(stamp)||fs::is_symlink(file))return 7;
  {ofstream f(temp,ios::binary);f<<content;f.close();if(!f)return 8;}
  if(fs::exists(file)){string now;if(previous.empty()||!read(file,now)||now!=previous)return 9;}
