@@ -1,0 +1,75 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include "vise.h"
+#include "registry.hpp"
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+
+namespace {
+std::mutex guard;
+std::condition_variable wake;
+bool stopping=false;
+std::string latest;
+std::thread* worker=nullptr;
+vise_handle_t tick{};
+const vise_host_api_v1* api=nullptr;
+ULONGLONG next=0;
+void run(std::filesystem::path base){
+ using namespace std;
+ string previous;
+ while(true){
+  try{
+   string value=vicere::scan(base);
+   if(value.size()>262144)value=R"({"schema":1,"error":"too_large"})";
+   {lock_guard lock(guard);latest=value;}
+   if(value!=previous){
+    auto target=base/"data"/"vicere-properties.json";
+    auto tmp=target;tmp+=L".tmp";
+    HANDLE file=CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(file!=INVALID_HANDLE_VALUE){
+     DWORD n=0;
+     bool ok=WriteFile(file,value.data(),(DWORD)value.size(),&n,nullptr)&&n==value.size()&&FlushFileBuffers(file);
+     CloseHandle(file);
+     if(ok&&MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))previous=value;
+     else DeleteFileW(tmp.c_str());
+    }
+   }
+  }catch(...){lock_guard lock(guard);latest.clear();}
+  unique_lock lock(guard);
+  if(wake.wait_for(lock,chrono::seconds(3),[]{return stopping;}))return;
+ }
+}
+void VISE_CALL update(void*,double){
+ auto now=GetTickCount64();if(now<next)return;next=now+3000;
+ try{
+  std::string copy;
+  {std::lock_guard lock(guard);copy=latest;}
+  constexpr char event[]="vicere.properties.v1";
+  if(!copy.empty())api->emit_event(api->ctx,{event,sizeof(event)-1},{copy.data(),(uint32_t)copy.size()},0);
+ }catch(...){}
+}
+}
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* h,vise_plugin_info_v1* info){
+ if(!h||!info||h->abi_major!=VISE_ABI_MAJOR||h->size<offsetof(vise_host_api_v1,emit_event)+sizeof(h->emit_event)||!h->emit_event||!h->register_tick||!h->unregister_tick||worker)return VISE_ERR_NOT_SUPPORTED;
+ wchar_t exe[MAX_PATH];auto n=GetModuleFileNameW(nullptr,exe,MAX_PATH);
+ if(!n||n>=MAX_PATH)return VISE_ERR_NOT_SUPPORTED;
+ *info={sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,{"ViceRE",6},{"0.1.0",5},{"braindancelive",14}};
+ auto status=h->register_tick(h->ctx,update,nullptr,&tick);
+ if(status!=VISE_OK)return status;
+ try{
+  auto bin=std::filesystem::path(exe).parent_path();
+  if(_wcsicmp(bin.filename().c_str(),L"bin"))throw 1;
+  api=h;stopping=false;next=0;
+  worker=new std::thread(run,bin.parent_path());
+  return VISE_OK;
+ }catch(...){h->unregister_tick(h->ctx,tick);tick={};api=nullptr;return VISE_ERR_NOT_SUPPORTED;}
+}
+VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* h){
+ if(tick.id)h->unregister_tick(h->ctx,tick);
+ {std::lock_guard lock(guard);stopping=true;}
+ wake.notify_all();
+ if(worker){worker->join();delete worker;worker=nullptr;}
+ latest.clear();tick={};api=nullptr;
+}

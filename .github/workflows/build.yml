@@ -1,0 +1,37 @@
+name: ViceRE Windows
+on:
+  push:
+    branches: [main]
+    paths: ['*.cpp', '*.hpp', '.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest https://raw.githubusercontent.com/letilav0/VISE/e447e6cd609ea392f3ad6ba88ffd07c0f780cb84/sdk/include/vise.h -OutFile vise.h
+          if ((Get-FileHash vise.h).Hash -ne '2e55ba883d8ea95cc8ccb2de00bceea0db4dbb37f5f3de62c0422af3af6d4cb7') { throw 'Unexpected SDK' }
+      - shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /std:c++20 /EHsc /O2 /MT test_registry.cpp && test_registry.exe || exit /b 1
+          cl /nologo /std:c++20 /EHsc /O2 /MT test_bridge.cpp && test_bridge.exe || exit /b 1
+          mkdir runtime\plugins
+          cl /nologo /std:c++20 /EHsc /O2 /MT /LD /I. plugin.cpp /link /OUT:runtime\plugins\ViceRE.asi || exit /b 1
+          cl /nologo /std:c++20 /EHsc /O2 /MT sync.cpp /Fe:ViceREOffers.exe || exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViceRE-LARP
+          path: runtime/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViceREOffers
+          path: ViceREOffers.exe
+          if-no-files-found: error

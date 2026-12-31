@@ -1,0 +1,95 @@
+#pragma once
+#include "bridge_io.hpp"
+#include "homestead.hpp"
+#include "receipt.hpp"
+namespace vicere {
+using namespace bridge;
+inline string quote(const string& s){
+ string out="\"";
+ for(unsigned char c:s){
+  if(c=='\\'||c=='"')out+='\\';
+  if(c>=32 && c<127)out+=c;
+  else if(c>=127)out+='?';
+ }
+ return out+"\"";
+}
+inline string hexId(const string& id){
+ string out="vl-";
+ for(unsigned char c:id){out+="0123456789abcdef"[c>>4];out+="0123456789abcdef"[c&15];}
+ return out;
+}
+struct Record {
+ string name;
+ bool ll=false,hs=false,vl=false,rented=false;
+};
+inline string scan(const fs::path& base){
+ auto bin=base/"bin",data=base/"data";
+ auto ll=bin/"scripts"/".data"/"tc_estates.json";
+ auto deeds=data/"homestead-owned.tsv",ledger=data/"homestead-ledger.tsv";
+ map<string,Record> db;
+ for(const auto& site:sites)db[site.key].name=site.label;
+ string ls="absent",hsState="absent",vs="absent";
+ try{
+  if(fs::exists(ll)){
+   ls="invalid";
+   string json,again;char result[1024]={};
+   if(read(ll,json)&&json.size()<=65536&&json.find('\0')==string::npos&&read(ll,again)&&again==json&&snapshot(json.data(),result)){
+    istringstream rows(result);string row;getline(rows,row,';');
+    set<int> verified;
+    while(getline(rows,row,';')){
+     if(!row.empty()&&row.back()=='"')row.pop_back();
+     istringstream fields(row);string id,payer,price;
+     if(!getline(fields,id,',')||!getline(fields,payer,',')||!getline(fields,price,',')
+        ||!hs::digits(id)||!hs::digits(price)||!hs::digits(payer.substr(payer.starts_with("-")?1:0))
+        ||stoll(payer)==0||stoll(price)==0)throw 1;
+     verified.insert(stoi(id));
+    }
+    for(auto& site:sites)if(site.ll&&verified.count(site.ll))db[site.key].ll=true;
+    ls="ok";
+   }
+  }
+ }catch(...){ls="invalid";}
+ try{
+  if(fs::exists(deeds)||fs::exists(ledger)){
+   hsState="invalid";
+   string a,b,c,d,parsed;
+   auto u=data.u8string();
+   string root(reinterpret_cast<const char*>(u.data()),u.size());
+   if(read(deeds,a)&&read(ledger,b)&&read(deeds,c)&&read(ledger,d)&&a==c&&b==d&&hs::parse(a,b,root,parsed)){
+    istringstream rows(parsed);string row;getline(rows,row,';');
+    while(getline(rows,row,';')){
+     string key=row.substr(0,8);auto& home=db[key];home.hs=true;
+     if(home.name.empty())home.name="Homestead "+key;
+    }
+    hsState="ok";
+   }
+  }
+ }catch(...){hsState="invalid";}
+ try{
+  vector<Home> homes;bool installed=false;
+  if(!living(bin,homes,installed))vs="invalid";
+  else if(installed){
+   for(auto& h:homes){
+    auto& home=db[h.key.empty()?hexId(h.id):h.key];
+    if(home.name.empty())home.name=h.label;
+    home.vl=true;home.rented=h.rented;
+   }
+   vs="ok";
+  }
+ }catch(...){vs="invalid";}
+ string out="{\"schema\":1,\"sources\":{\"ll\":"+quote(ls)+",\"hs\":"+quote(hsState)+",\"vl\":"+quote(vs)+"},\"properties\":[";
+ bool first=true;
+ for(auto& [key,h]:db){
+  if(!first)out+=",";
+  first=false;
+  out+="{\"id\":"+quote(key)+",\"name\":"+quote(h.name)+",\"ownedBy\":[";
+  string list;
+  for(auto tag:{h.ll?"ll":"",h.hs?"hs":"",h.vl?"vl":""})if(*tag){
+   if(!list.empty())list+=",";
+   list+=quote(tag);
+  }
+  out+=list+"],\"viceLivingRented\":"+(h.vl?(h.rented?"true":"false"):"null")+"}";
+ }
+ return out+"]}";
+}
+}
