@@ -12,6 +12,12 @@ A standalone Windows VISE plugin for **Homestead**, **Leonida Local** and **Vice
 
 This is an early developer build. No in-game validation yet. Existing apps need an adapter to consume the shared list. ViceBnB 0.7.0 still uses its own reader.
 
+## Registry 0.1.1
+
+Each property now includes `providerCount` and `overlap`. The top-level `counts` object gives the number of unique owned homes, overlaps and homes rented via Vice Living as `owned`, `overlaps` and `rentedViaVL`. Overlap means more than one mod reports ownership. It does not imply a duplicate purchase. Invalid or absent sources do not contribute claims.
+
+The ViceBnB 0.7.1 preview can display this event under Explore → Properties. ViceRE remains optional. It does not replace the ViceBnB reader used to verify payments.
+
 ## What gets matched
 
 | Source | Current coverage |

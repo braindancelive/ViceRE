@@ -55,7 +55,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* h,vise_plugin_info_v1* info){
  if(!h||!info||h->abi_major!=VISE_ABI_MAJOR||h->size<offsetof(vise_host_api_v1,emit_event)+sizeof(h->emit_event)||!h->emit_event||!h->register_tick||!h->unregister_tick||worker)return VISE_ERR_NOT_SUPPORTED;
  wchar_t exe[MAX_PATH];auto n=GetModuleFileNameW(nullptr,exe,MAX_PATH);
  if(!n||n>=MAX_PATH)return VISE_ERR_NOT_SUPPORTED;
- *info={sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,{"ViceRE",6},{"0.1.0",5},{"braindancelive",14}};
+ *info={sizeof(*info),VISE_ABI_MAJOR,VISE_ABI_MINOR,{"ViceRE",6},{"0.1.1",5},{"braindancelive",14}};
  auto status=h->register_tick(h->ctx,update,nullptr,&tick);
  if(status!=VISE_OK)return status;
  try{

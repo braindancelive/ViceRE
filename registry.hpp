@@ -41,7 +41,8 @@ inline string scan(const fs::path& base){
      istringstream fields(row);string id,payer,price;
      if(!getline(fields,id,',')||!getline(fields,payer,',')||!getline(fields,price,',')
         ||!hs::digits(id)||!hs::digits(price)||!hs::digits(payer.substr(payer.starts_with("-")?1:0))
-        ||stoll(payer)==0||stoll(price)==0)throw 1;
+        ||!fields.eof()||stoll(payer)==0||stoll(payer)==-1||stoll(payer)<-2147483648LL
+        ||stoll(payer)>2147483647LL||stoll(price)==0||stoll(price)>10000000)throw 1;
      verified.insert(stoi(id));
     }
     for(auto& site:sites)if(site.ll&&verified.count(site.ll))db[site.key].ll=true;
@@ -79,7 +80,10 @@ inline string scan(const fs::path& base){
  }catch(...){vs="invalid";}
  string out="{\"schema\":1,\"sources\":{\"ll\":"+quote(ls)+",\"hs\":"+quote(hsState)+",\"vl\":"+quote(vs)+"},\"properties\":[";
  bool first=true;
+ int owned=0,overlaps=0,rented=0;
  for(auto& [key,h]:db){
+  int count=int(h.ll)+int(h.hs)+int(h.vl);
+  owned+=count>0;overlaps+=count>1;rented+=h.rented;
   if(!first)out+=",";
   first=false;
   out+="{\"id\":"+quote(key)+",\"name\":"+quote(h.name)+",\"ownedBy\":[";
@@ -88,8 +92,9 @@ inline string scan(const fs::path& base){
    if(!list.empty())list+=",";
    list+=quote(tag);
   }
-  out+=list+"],\"viceLivingRented\":"+(h.vl?(h.rented?"true":"false"):"null")+"}";
+  out+=list+"],\"viceLivingRented\":"+(h.vl?(h.rented?"true":"false"):"null");
+  out+=",\"providerCount\":"+to_string(count)+",\"overlap\":"+(count>1?"true":"false")+"}";
  }
- return out+"]}";
+ return out+"],\"counts\":{\"owned\":"+to_string(owned)+",\"overlaps\":"+to_string(overlaps)+",\"rentedViaVL\":"+to_string(rented)+"}}";
 }
 }

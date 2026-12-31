@@ -19,6 +19,8 @@ int main(){
  auto s=vicere::scan(b);
  assert(s.find(R"("ownedBy":["ll","hs","vl"],"viceLivingRented":true)")!=string::npos);
  assert(s.find("vl-62")!=string::npos);
+ assert(s.find(R"("providerCount":3,"overlap":true)")!=string::npos);
+ assert(s.find(R"("counts":{"owned":2,"overlaps":1,"rentedViaVL":1})")!=string::npos);
  cout<<s<<"\n";
  ofstream(ledger)<<"broken";
  ofstream(v/"homes.ini")<<"own.a=0\n";
@@ -26,5 +28,7 @@ int main(){
  assert(s.find("\"hs\":\"invalid\"")!=string::npos&&s.find(R"("ownedBy":["ll"])")!=string::npos);
  ofstream(l/"tc_estates.json")<<R"({"estate_v1":"v2"})";
  assert(vicere::scan(b).find(R"("ownedBy":["ll"])")==string::npos);
+ ofstream(l/"tc_estates.json")<<R"({"estate_v1":"v2;H,13;R,site_13,-1,10000"})";
+ assert(vicere::scan(b).find(R"("ll":"invalid")")!=string::npos);
  fs::remove_all(b);
 }
