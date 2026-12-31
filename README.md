@@ -4,7 +4,13 @@
 
 A standalone Windows VISE plugin for **Homestead**, **Leonida Local** and **Vice Living**. ViceRE combines the homes these mods report into a single list for other mods to read. It runs without ViceBnB. No phone app or keybind is required.
 
-## Shared bridge 0.2 preview
+## Shared bridge 0.3 preview
+
+The generated registry includes the entire Vice Living homes.txt catalogue even before the first purchase, the 26 Homestead 0.5.8 home references and their 13 Leonida Local links. The catalogue field describes known mappings. Check sources and ownedBy separately for actual claims. Base prices are reference values, never quotes. Coordinates use the Homestead origin when linked.
+
+Review nearbyHsId and horizontalMeters for possible matches under 15 m. These have no effect on ownership. After verifying the same building and unit in game, you can add a line in data/vicere-aliases.tsv containing the eight-character Homestead key, one literal tab and the exact vlId. Use only unmatched pairs less than 15 m apart horizontally and within 5 m vertically. Duplicate, unknown, distant or conflicting links invalidate the Vice Living input. Remove the file to reset. The offline offer tool also honors these links. No deeds are written.
+
+The legacy properties and portfolio events retain the original mapped sites and owned homes. For browsing, listen to `vicere.catalog.v1` and assemble all 1-based parts for one sequence before replacing your view. Each event has sequence, part, total and rows. Rows are arrays of ID, display name, mapped providers, HS base price, VL base price, district, x, y, z, nearby HS name and horizontal distance in metres. Zero prices mean unknown. Ignore stale or partial batches.
 
 **Install once.** ViceBnB 0.8 includes this plugin. Use the standalone ZIP only without the bundle. aVIary may reject duplicate file ownership. Close the game and remove a separately managed ViceRE before installing the bundle.
 

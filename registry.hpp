@@ -20,17 +20,20 @@ inline string hexId(const string& id){
 }
 struct Claims { string ll="\"v2\"",hs="\"hs1\"",vl="\"absent\""; };
 struct Record {
+ const Address* address=nullptr;
+ const Home* listing=nullptr;
  int site=0;
  string name;
  bool ll=false,hs=false,vl=false,rented=false;
 };
-inline string scan(const fs::path& base,Claims* claims=nullptr){
+inline string scan(const fs::path& base,Claims* claims=nullptr,string* live=nullptr,vector<string>* pages=nullptr){
  Claims dataOut;
  auto bin=base/"bin",data=base/"data";
  auto ll=bin/"scripts"/".data"/"tc_estates.json";
  auto deeds=data/"homestead-owned.tsv",ledger=data/"homestead-ledger.tsv";
+ vector<Home> catalog;
  map<string,Record> db;
- for(const auto& site:sites){db[site.key].name=site.label;db[site.key].site=site.ll;}
+ for(const auto& site:sites){db[site.key].address=&site;db[site.key].name=site.label;db[site.key].site=site.ll;}
  string ls="absent",hsState="absent",vs="absent";
  try{
   if(fs::exists(ll)){
@@ -71,7 +74,7 @@ inline string scan(const fs::path& base,Claims* claims=nullptr){
  }catch(...){hsState="invalid";}
  try{
   vector<Home> homes;bool installed=false;
-  if(!living(bin,homes,installed))vs="invalid";
+  if(!living(bin,homes,installed,&catalog))vs="invalid";
   else if(installed){
    for(auto& h:homes){
     auto& home=db[h.key.empty()?hexId(h.id):h.key];
@@ -81,6 +84,11 @@ inline string scan(const fs::path& base,Claims* claims=nullptr){
    dataOut.vl=payload(homes);vs="ok";
   }
  }catch(...){vs="invalid";}
+ if(vs!="invalid")for(const auto& h:catalog){
+  auto& home=db[h.key.empty()?hexId(h.id):h.key];
+  home.listing=&h;
+  if(home.name.empty())home.name=h.label;
+ }
  if(claims){
   if(ls=="invalid")dataOut.ll="\"offline\"";
   if(hsState=="invalid")dataOut.hs="\"offline\"";
@@ -88,24 +96,57 @@ inline string scan(const fs::path& base,Claims* claims=nullptr){
   *claims=dataOut;
  }
  string out="{\"schema\":1,\"sources\":{\"ll\":"+quote(ls)+",\"hs\":"+quote(hsState)+",\"vl\":"+quote(vs)+"},\"properties\":[";
- bool first=true;
+ string legacy=out;
+ if(pages)pages->clear();
+ bool first=true,firstLegacy=true;
  int owned=0,overlaps=0,rented=0;
  for(auto& [key,h]:db){
   int count=int(h.ll)+int(h.hs)+int(h.vl);
   owned+=count>0;overlaps+=count>1;rented+=h.rented;
-  if(!first)out+=",";
-  first=false;
-  out+="{\"id\":"+quote(key)+",\"name\":"+quote(h.name)+",\"ownedBy\":[";
   string list;
   for(auto tag:{h.ll?"ll":"",h.hs?"hs":"",h.vl?"vl":""})if(*tag){
    if(!list.empty())list+=",";
    list+=quote(tag);
   }
-  out+=list+"],\"viceLivingRented\":"+(h.vl?(h.rented?"true":"false"):"null");
-  out+=",\"llSite\":"+to_string(h.site);
-  out+=",\"providerCount\":"+to_string(count)+",\"overlap\":"+(count>1?"true":"false")+"}";
+  string row="{\"id\":"+quote(key)+",\"name\":"+quote(h.name)+",\"ownedBy\":["+list+"],\"viceLivingRented\":"+(h.vl?(h.rented?"true":"false"):"null");
+  row+=",\"llSite\":"+to_string(h.site)+",\"providerCount\":"+to_string(count)+",\"overlap\":"+(count>1?"true":"false");
+  auto a=h.address;
+  auto v=h.listing;
+  if(a||count){
+   if(!firstLegacy)legacy+=",";
+   firstLegacy=false;
+   legacy+=row+"}";
+  }
+  string providers=h.site?"LL+HS":a||h.hs?"HS":"";
+  if(v)providers+=providers.empty()?"VL":"+VL";
+  string district=v?v->district:"";
+  string x=a?to_string(a->x):v?to_string(v->x):"null";
+  string y=a?to_string(a->y):v?to_string(v->y):"null";
+  string z=a?to_string(a->z):v?to_string(v->z):"null";
+  string hp=to_string(a?a->price:0),vp=to_string(v?v->price:0);
+  // A near origin is only a review hint. Never feed this back into claims or offers.
+  string nearKey,nearName;double distance=15.0;
+  if(v&&!a)for(const auto& site:sites){
+   double d=hypot(v->x-site.x,v->y-site.y);
+   if(d<distance){distance=d;nearKey=site.key;nearName=site.label;}
+  }
+  string meters=nearKey.empty()?"0":to_string(distance);
+  if(!first)out+=",";
+  first=false;
+  out+=row+",\"catalogue\":"+quote(providers)+",\"district\":"+quote(district)+",\"x\":"+x+",\"y\":"+y+",\"z\":"+z+
+   ",\"hsBasePrice\":"+hp+",\"vlBasePrice\":"+vp+",\"vlId\":"+quote(v?v->id:"")+",\"vlName\":"+quote(v?v->label:"")+
+   ",\"nearbyHsId\":"+quote(nearKey)+",\"horizontalMeters\":"+meters+"}";
+  if(pages){
+   string item="["+quote(key)+","+quote(h.name)+","+quote(providers)+","+hp+","+vp+","+quote(district)+","+x+","+y+","+z+","+quote(nearName)+","+meters+"]";
+   if(pages->empty()||pages->back().size()+item.size()>24000)pages->push_back("");
+   auto& part=pages->back();
+   if(!part.empty())part+=",";
+   part+=item;
+  }
  }
- return out+"],\"counts\":{\"owned\":"+to_string(owned)+",\"overlaps\":"+to_string(overlaps)+",\"rentedViaVL\":"+to_string(rented)+"}}";
+ string suffix="],\"counts\":{\"owned\":"+to_string(owned)+",\"overlaps\":"+to_string(overlaps)+",\"rentedViaVL\":"+to_string(rented)+"}}"; 
+ if(live)*live=legacy+suffix;
+ return out+suffix;
 }
 inline string portfolio(const string& registry,const Claims& c){
  return "{\"registry\":"+registry+",\"ll\":"+c.ll+",\"hs\":"+c.hs+",\"vl\":"+c.vl+"}";

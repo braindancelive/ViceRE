@@ -8,34 +8,34 @@
 #include <cstdlib>
 namespace bridge {
 using namespace std;
-struct Address {string key,label;int ll;double x,y,z;};
+struct Address {string key,label;int ll;double x,y,z;int price;};
 inline const Address sites[]={
-{"4c4e5260","10th Ave Apartment",13,-1001.5,1070.5,6.1},
-{"fdbe4eb2","9th Ave House",14,-778.7,1470.7,4.0},
-{"7dbeff7e","Capri Mansion",15,-6661.0,-263.7,5.7},
-{"d320f240","Star Island Mansion",16,595.1,378.9,4.8},
-{"b577b050","Leaf Links Mansion",17,537.4,2288.2,4.3},
-{"73d16432","Belville House",18,-1444.0,2986.4,15.2},
-{"a3291a6f","Lake Bonner House",19,-15.9,3507.9,3.7},
-{"0ce641d5","Salton House",20,-1355.2,-727.7,3.6},
-{"d12694f8","Hamlet Cottage",21,-2668.8,-3226.7,6.7},
-{"7260b9a4","Lake Tallaloko Cabin",22,-1958.5,7047.4,44.8},
-{"3bd46e8b","Watson Lake House",23,-4578.9,-2939.8,6.3},
-{"bf423ee1","Kelly County House",24,-2585.3,4244.0,23.2},
-{"28f9b969","Southside House",25,-1874.5,-2074.7,5.8},
-{"7778f46e","Vespucci Mansion",0,497.0,1214.0,2.9},
-{"5cdf19a0","Peacock Bay Houseboat",0,-780.2,-1972.6,2.2},
-{"41b30a9c","Waning Sands Trailer",0,-916.5,4019.7,29.3},
-{"255caea2","Ocean Beach Condo",0,1484.2,1173.3,15.9},
-{"d59b8dd5","Capri House",0,-7075.5,442.5,6.3},
-{"91385dcd","Grayson Trailer",0,-5625.1,6302.0,88.4},
-{"7b9a700e","Stilt House",0,80.4,-3046.3,5.8},
-{"ed2a5a17","Capri Bungalow",0,-6642.2,75.6,9.3},
-{"ddd750ea","Swamp Cabin",0,-3956.7,-4101.5,3.3},
-{"44343283","Pegassi Penthouse",0,-13.5,-954.7,184.2},
-{"abaa5c67","Y Hotel",0,1999.6,1585.0,25.8},
-{"a672b0b2","Kelly County Bungalow",0,-2684.7,4305.5,23.1},
-{"c62a382d","Key Lento Cottage",0,-2855.8,-6243.1,6.2},
+{"4c4e5260","10th Ave Apartment",13,-1001.5,1070.5,6.1,12000},
+{"fdbe4eb2","9th Ave House",14,-778.7,1470.7,4.0,55000},
+{"7dbeff7e","Capri Mansion",15,-6661.0,-263.7,5.7,650000},
+{"d320f240","Star Island Mansion",16,595.1,378.9,4.8,1000000},
+{"b577b050","Leaf Links Mansion",17,537.4,2288.2,4.3,475000},
+{"73d16432","Belville House",18,-1444.0,2986.4,15.2,110000},
+{"a3291a6f","Lake Bonner House",19,-15.9,3507.9,3.7,260000},
+{"0ce641d5","Salton House",20,-1355.2,-727.7,3.6,75000},
+{"d12694f8","Hamlet Cottage",21,-2668.8,-3226.7,6.7,25000},
+{"7260b9a4","Lake Tallaloko Cabin",22,-1958.5,7047.4,44.8,85000},
+{"3bd46e8b","Watson Lake House",23,-4578.9,-2939.8,6.3,190000},
+{"bf423ee1","Kelly County House",24,-2585.3,4244.0,23.2,150000},
+{"28f9b969","Southside House",25,-1874.5,-2074.7,5.8,40000},
+{"7778f46e","Vespucci Mansion",0,497.0,1214.0,2.9,850000},
+{"5cdf19a0","Peacock Bay Houseboat",0,-780.2,-1972.6,2.2,350000},
+{"41b30a9c","Waning Sands Trailer",0,-916.5,4019.7,29.3,20000},
+{"255caea2","Ocean Beach Condo",0,1484.2,1173.3,15.9,65000},
+{"d59b8dd5","Capri House",0,-7075.5,442.5,6.3,495000},
+{"91385dcd","Grayson Trailer",0,-5625.1,6302.0,88.4,18000},
+{"7b9a700e","Stilt House",0,80.4,-3046.3,5.8,225000},
+{"ed2a5a17","Capri Bungalow",0,-6642.2,75.6,9.3,450000},
+{"ddd750ea","Swamp Cabin",0,-3956.7,-4101.5,3.3,60000},
+{"44343283","Pegassi Penthouse",0,-13.5,-954.7,184.2,1500000},
+{"abaa5c67","Y Hotel",0,1999.6,1585.0,25.8,700000},
+{"a672b0b2","Kelly County Bungalow",0,-2684.7,4305.5,23.1,125000},
+{"c62a382d","Key Lento Cottage",0,-2855.8,-6243.1,6.2,175000},
 };
 inline string trim(string s){
  auto a=s.find_first_not_of(" \t\r\n");
@@ -46,9 +46,9 @@ inline bool number(string s,double& v){
  char* end=nullptr;v=strtod(s.c_str(),&end);
  return end!=s.c_str()&&!*end&&isfinite(v);
 }
-struct Home {string key,label;bool rented;string id;};
-inline bool parse(string catalog,string ini,vector<Home>& out){
- if(catalog.empty()||ini.empty()||ini.back()!='\n'||ini.find('\0')!=string::npos)return false;
+struct Home {string key,label;bool rented;string id,district;double x,y,z;int price;};
+inline bool parse(string catalog,string ini,vector<Home>& out,vector<Home>* catalogOut=nullptr){
+ if(catalog.find('\0')!=string::npos||catalog.empty()||ini.empty()||ini.back()!='\n'||ini.find('\0')!=string::npos)return false;
  map<string,string> flags;string line;
  istringstream state(ini);
  while(getline(state,line)){
@@ -77,14 +77,22 @@ inline bool parse(string catalog,string ini,vector<Home>& out){
   }
   string name;
   for(unsigned char c:f[2])if(c>=32&&c<127&&c!=';'&&c!=','&&c!='"'&&c!='\\'&&name.size()<38)name+=c;
-  all[f[0]]={key,name.empty()?"Vice Living home":name,flags["rent."+f[0]]=="1",f[0]};
+  if(f[0].size()>128||abs(x)>100000||abs(y)>100000||abs(z)>100000)return false;
+  int price=0;
+  if(f[14].size()<=9&&f[14].find_first_not_of("0123456789")==string::npos&&!f[14].empty())price=stoi(f[14]);
+  all[f[0]]={key,name.empty()?"Vice Living home":name,flags["rent."+f[0]]=="1",f[0],f[3].substr(0,64),x,y,z,price};
  }
  if(all.empty())return false;
+ if(catalogOut)catalogOut->clear();
+ for(auto& [id,h]:all){
+  if(counts[h.key]!=1)h.key.clear();
+  if(catalogOut)catalogOut->push_back(h);
+ }
  out.clear();
  for(auto& [k,v]:flags)if(k.rfind("own.",0)==0&&v=="1"){
   auto id=k.substr(4);if(flags["test."+id]=="1")continue;
   if(!all.count(id))return false;
-  auto h=all[id];if(counts[h.key]!=1)h.key.clear();out.push_back(h);
+  out.push_back(all[id]);
  }
  return true;
 }
